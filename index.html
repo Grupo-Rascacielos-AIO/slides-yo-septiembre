@@ -1829,18 +1829,28 @@
 
 <script>
 (() => {
-  const slides = Array.from(document.querySelectorAll('.slide'));
+  const ds = document.querySelector('deck-stage');
+  const slides = Array.from(ds.children).filter(el => el.classList && el.classList.contains('slide'));
 
-  // Active class on current slide
-  function applyActive() {
+  // El web component no auto-activa la slide 0: lo forzamos al estar definido + conectado.
+  function gotoFromUrl() {
     const idx = parseInt(new URLSearchParams(location.search).get('slide') || '0', 10);
+    const safe = Math.max(0, Math.min(slides.length - 1, idx));
+    if (typeof ds.goTo === 'function') ds.goTo(safe);
+  }
+  customElements.whenDefined('deck-stage').then(() => {
+    requestAnimationFrame(() => { gotoFromUrl(); applyActiveClass(); });
+  });
+
+  // is-active class para CSS de animaciones [data-anim] + barra de progreso
+  function applyActiveClass() {
+    const idx = (typeof ds.index === 'number') ? ds.index : 0;
     slides.forEach((s, i) => s.classList.toggle('is-active', i === idx));
     const bar = document.getElementById('deckProgressBar');
     if (bar) bar.style.width = ((idx + 1) / slides.length * 100) + '%';
   }
-  applyActive();
-  document.querySelector('deck-stage')?.addEventListener('slidechange', applyActive);
-  window.addEventListener('message', (ev) => { if (ev.data && typeof ev.data.slideIndexChanged === 'number') applyActive(); });
+  ds.addEventListener('slidechange', applyActiveClass);
+  window.addEventListener('message', (ev) => { if (ev.data && typeof ev.data.slideIndexChanged === 'number') applyActiveClass(); });
 
   // Frase ancla overlay (tecla 'i')
   const notes = document.getElementById('notesOverlay');
